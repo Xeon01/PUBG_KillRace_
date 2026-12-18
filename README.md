@@ -1,11 +1,6 @@
 # PUBG 킬내기 (Static Web Edition)
 
-백엔드 서버 없이 브라우저에서 직접 PUBG Developer API를 호출하고,  정적 웹 호스팅에서 바로 실행할 수 있는 Time-Attack + 팀장 트래킹 기반 커스텀 킬내기 웹 애플리케이션입니다.
-
-## 프로젝트 구조
-- `src/`, `public/`, `tests/`, `index.html`: 정적 웹 소스 및 단위 테스트
-- `scripts/test_static.ps1`: 로컬 정적/개발 서버 실행 스크립트
-
+백엔드 서버 없이 브라우저에서 직접 PUBG Developer API를 호출하고,  정적 웹 호스팅에서 바로 실행할 수 있는 Time-Attack + 팀장 트래킹 기반 커스텀 킬내기 웹 애플리케이션입니다. 
 
 ## 주요 기능
 - **100% 정적 웹 동작 (서버리스):** 브라우저가 직접 `https://api.pubg.com`을 호출하며, API 키·세션 상태·사용자 프리셋은 현재 브라우저에만 저장됩니다.
