@@ -16,11 +16,7 @@
 ## 로컬 실행 및 빌드
 
 ```powershell
-# 원클릭 로컬 테스트 (정적 빌드 미리보기 / -Demo / -Dev)
-.\scripts\test_static.ps1
-.\scripts\test_static.ps1 -Demo -SkipBuild
-
-# 또는 npm 직접 실행
+# 직접 실행
 npm install
 npm run dev      # 로컬 개발 서버 (http://localhost:5173/)
 npm test         # TypeScript 엔진 단위 테스트
