@@ -104,7 +104,13 @@ export function MatchHistoryList({
                       시작 시각: {new Date(m.created_at).toLocaleString("ko-KR", { hour12: false })}
                       {" · "}
                       <span className="text-slate-400">
-                        {m.breakdown.kills}킬 (+{formatScore(m.breakdown.kill_score)})
+                        {m.breakdown.kills}킬
+                        {(m.breakdown.bot_kills ?? 0) > 0 &&
+                          ((m.breakdown.counted_bot_kills ?? m.breakdown.bot_kills ?? 0) !==
+                          (m.breakdown.bot_kills ?? 0)
+                            ? ` (봇 ${m.breakdown.counted_bot_kills ?? 0}/${m.breakdown.bot_kills} 인정)`
+                            : ` (봇 ${m.breakdown.bot_kills})`)}{" "}
+                        (+{formatScore(m.breakdown.kill_score)})
                         {m.breakdown.placement_points > 0 &&
                           ` · 순위(+${formatScore(m.breakdown.placement_points)})`}
                         {m.breakdown.chicken_bonus > 0 && ` · 치킨(+${formatScore(m.breakdown.chicken_bonus)})`}

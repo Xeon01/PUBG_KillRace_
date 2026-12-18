@@ -207,6 +207,7 @@ export const api = {
     map_code: string;
     rank: number;
     kills: number;
+    bot_kills?: number;
     deaths: number;
     survivors_count: number;
     note?: string;

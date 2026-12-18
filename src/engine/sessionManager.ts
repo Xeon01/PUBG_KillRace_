@@ -65,6 +65,7 @@ export interface ManualMatchPayload {
   map_code: string;
   rank: number;
   kills: number;
+  bot_kills?: number;
   deaths: number;
   survivors_count: number;
   note?: string;
@@ -674,6 +675,7 @@ export class BrowserSessionManager {
           match.breakdown.kills,
           match.breakdown.deaths,
           match.breakdown.survivors_count,
+          match.breakdown.bot_kills ?? 0,
         );
       }
       this.recomputeTeamTotals();
@@ -1114,6 +1116,7 @@ export class BrowserSessionManager {
 
         let deaths = 0;
         let survivorsCount = 0;
+        let botKills = 0;
         let enemyKillers: string[] = [];
         let deathsByPlayer: Record<string, number> = {};
         let telemetryUsed = false;
@@ -1128,6 +1131,7 @@ export class BrowserSessionManager {
             const analysis = analyzeTelemetry(events, rosterIds);
             deaths = analysis.deaths;
             survivorsCount = analysis.survivors_count;
+            botKills = analysis.bot_kills;
             enemyKillers = analysis.enemy_killers;
             deathsByPlayer = analysis.deaths_by_player;
             telemetryUsed = true;
@@ -1143,6 +1147,7 @@ export class BrowserSessionManager {
           parsed.total_kills,
           deaths,
           survivorsCount,
+          botKills,
         );
 
         await this.withLock(() => {
@@ -1319,6 +1324,16 @@ export class BrowserSessionManager {
       const match = this.findMatch(recordId);
       match.enemy_killers = analysis.enemy_killers;
       match.telemetry_used = true;
+      match.breakdown = calculateScore(
+        this.state.rules,
+        match.map_code,
+        match.rank,
+        match.breakdown.kills,
+        analysis.deaths,
+        analysis.survivors_count,
+        analysis.bot_kills,
+      );
+      this.recomputeTeamTotals();
       this.persistState();
     });
 
@@ -1362,6 +1377,7 @@ export class BrowserSessionManager {
         payload.kills,
         payload.deaths,
         payload.survivors_count,
+        payload.bot_kills ?? 0,
       );
       const nowIso = this.nowFn().toISOString();
       mapLabel = getMapLabel(normMap);

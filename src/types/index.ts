@@ -40,6 +40,10 @@ export interface RuleConfig {
   top10_exempts_death_penalty: boolean;
   chicken_survivor_bonus_enabled: boolean;
   chicken_survivor_bonus_per_player: number;
+  enable_bot_kill_cap: boolean;
+  max_bot_kills_per_match: number;
+  enable_bot_kill_custom_points: boolean;
+  bot_kill_points: number;
   always_fetch_enemy_killers: boolean;
 }
 
@@ -63,6 +67,8 @@ export interface RulePreset {
 
 export interface ScoreBreakdown {
   kills: number;
+  bot_kills?: number;
+  counted_bot_kills?: number;
   kill_score: number;
   placement_points: number;
   chicken_bonus: number;

@@ -27,6 +27,7 @@ interface DemoTeamTemplate {
   rank: number;
   kills: readonly [number, number, number, number];
   deaths: readonly [number, number, number, number];
+  botKills?: readonly [number, number, number, number];
   groggyIndices?: readonly number[];
   enemyKillers?: readonly string[];
 }
@@ -44,6 +45,7 @@ const DEMO_MATCH_TEMPLATES: readonly DemoMatchTemplate[] = [
       rank: 1,
       kills: [4, 3, 3, 1],
       deaths: [0, 0, 0, 1],
+      botKills: [2, 2, 1, 0],
       groggyIndices: [2],
       enemyKillers: ["SnipeGod_KR"],
     },
@@ -51,6 +53,7 @@ const DEMO_MATCH_TEMPLATES: readonly DemoMatchTemplate[] = [
       rank: 3,
       kills: [3, 2, 1, 1],
       deaths: [1, 1, 1, 1],
+      botKills: [1, 1, 0, 0],
       enemyKillers: ["AlphaLead", "AlphaSniper"],
     },
   },
@@ -60,12 +63,14 @@ const DEMO_MATCH_TEMPLATES: readonly DemoMatchTemplate[] = [
       rank: 4,
       kills: [2, 2, 1, 1],
       deaths: [1, 1, 1, 1],
+      botKills: [1, 0, 0, 0],
       enemyKillers: ["DesertFox99", "SanhokKing"],
     },
     teamB: {
       rank: 2,
       kills: [4, 2, 2, 1],
       deaths: [1, 1, 1, 1],
+      botKills: [1, 1, 0, 0],
       enemyKillers: ["FinalZonePro"],
     },
   },
@@ -75,12 +80,14 @@ const DEMO_MATCH_TEMPLATES: readonly DemoMatchTemplate[] = [
       rank: 12,
       kills: [2, 1, 1, 0],
       deaths: [1, 1, 1, 1],
+      botKills: [1, 1, 0, 0],
       enemyKillers: ["HotDropper", "BootcampBoss"],
     },
     teamB: {
       rank: 1,
       kills: [4, 3, 2, 1],
       deaths: [0, 0, 0, 1],
+      botKills: [2, 2, 1, 1],
       groggyIndices: [],
       enemyKillers: ["BushCamper"],
     },
@@ -197,6 +204,25 @@ function buildTelemetryEvents(
     let killerIdx = 0;
 
     players.forEach(([accId, name], idx) => {
+      const botKillCount = tmpl.botKills?.[idx] ?? 0;
+      for (let b = 0; b < botKillCount; b++) {
+        offsetSec += 5;
+        events.push({
+          _T: "LogPlayerKillV2",
+          _D: new Date(baseMs + offsetSec * 1000).toISOString(),
+          victim: {
+            accountId: `ai.bot-${accId}-${b + 1}`,
+            name: `Bot_${idx + 1}_${b + 1}`,
+            health: 0,
+          },
+          killer: {
+            accountId: accId,
+            name,
+            health: 100,
+          },
+        });
+      }
+
       const deathCount = tmpl.deaths[idx];
       for (let d = 0; d < deathCount; d++) {
         offsetSec += 15;

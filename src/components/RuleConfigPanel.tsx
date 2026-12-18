@@ -419,9 +419,70 @@ export function RuleConfigPanel({
           )}
         </div>
 
-        {/* Survivor & Telemetry Options */}
+        {/* Survivor, Bot Kills & Kill Log Options */}
         <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3 space-y-3">
-          <div className="text-xs font-bold text-slate-200">2. 치킨 생존자 & 킬로그</div>
+          <div className="text-xs font-bold text-slate-200">2. 봇 킬 · 생존자 · 킬로그</div>
+
+          <div className="rounded-lg bg-slate-900/70 border border-slate-800 p-2.5 space-y-2.5">
+            <div className="text-[11px] font-bold text-amber-300">봇 킬 제한 및 점수 차등</div>
+
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-xs text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={draft.enable_bot_kill_cap}
+                  onChange={(e) =>
+                    setDraft({ ...draft, enable_bot_kill_cap: e.target.checked })
+                  }
+                />
+                <span>봇 킬 상한 제한 (판당 최대 N킬 인정)</span>
+              </label>
+              <div className="flex items-center justify-between gap-2 pl-5">
+                <span className="text-[10px] text-slate-400">0 입력 시 봇 킬 제외</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  step={1}
+                  disabled={!draft.enable_bot_kill_cap}
+                  value={draft.max_bot_kills_per_match}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      max_bot_kills_per_match: Math.max(0, Math.trunc(Number(e.target.value) || 0)),
+                    })
+                  }
+                  className="w-20 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-right text-xs text-white disabled:opacity-40"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+              <label className="flex items-center gap-2 text-xs text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={draft.enable_bot_kill_custom_points}
+                  onChange={(e) =>
+                    setDraft({ ...draft, enable_bot_kill_custom_points: e.target.checked })
+                  }
+                />
+                <span>봇 킬 점수 차등 적용</span>
+              </label>
+              <div className="flex items-center justify-between gap-2 pl-5">
+                <span className="text-[10px] text-slate-400">봇 1킬당 점수</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  disabled={!draft.enable_bot_kill_custom_points}
+                  value={draft.bot_kill_points}
+                  onChange={(e) =>
+                    setDraft({ ...draft, bot_kill_points: Number(e.target.value) })
+                  }
+                  className="w-20 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-right text-xs text-white disabled:opacity-40"
+                />
+              </div>
+            </div>
+          </div>
 
           <label className="flex items-start gap-2 text-xs text-slate-200">
             <input

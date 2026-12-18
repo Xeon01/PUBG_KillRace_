@@ -37,6 +37,10 @@ export function createDefaultRuleConfig(overrides: Partial<RuleConfig> = {}): Ru
     top10_exempts_death_penalty: true,
     chicken_survivor_bonus_enabled: false,
     chicken_survivor_bonus_per_player: 1.0,
+    enable_bot_kill_cap: false,
+    max_bot_kills_per_match: 4,
+    enable_bot_kill_custom_points: false,
+    bot_kill_points: 0.5,
     always_fetch_enemy_killers: false,
   };
   return normalizeRuleConfig({ ...base, ...overrides });
@@ -92,6 +96,20 @@ export function normalizeRuleConfig(raw: Partial<RuleConfig> | null | undefined)
       typeof data.chicken_survivor_bonus_per_player === "number"
         ? data.chicken_survivor_bonus_per_player
         : 1.0,
+    enable_bot_kill_cap:
+      typeof data.enable_bot_kill_cap === "boolean" ? data.enable_bot_kill_cap : false,
+    max_bot_kills_per_match:
+      typeof data.max_bot_kills_per_match === "number" && !Number.isNaN(data.max_bot_kills_per_match)
+        ? Math.max(0, Math.trunc(data.max_bot_kills_per_match))
+        : 4,
+    enable_bot_kill_custom_points:
+      typeof data.enable_bot_kill_custom_points === "boolean"
+        ? data.enable_bot_kill_custom_points
+        : false,
+    bot_kill_points:
+      typeof data.bot_kill_points === "number" && !Number.isNaN(data.bot_kill_points)
+        ? data.bot_kill_points
+        : 0.5,
     always_fetch_enemy_killers:
       typeof data.always_fetch_enemy_killers === "boolean"
         ? data.always_fetch_enemy_killers

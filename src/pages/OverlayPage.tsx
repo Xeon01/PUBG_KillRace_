@@ -181,6 +181,16 @@ function summarizeRules(rules: RuleConfig): string[] {
   if (rules.chicken_survivor_bonus_enabled) {
     chips.push(`생존 +${formatScore(rules.chicken_survivor_bonus_per_player)}`);
   }
+  if (rules.enable_bot_kill_cap) {
+    chips.push(
+      rules.max_bot_kills_per_match === 0
+        ? "봇킬 제외"
+        : `봇킬 최대 ${rules.max_bot_kills_per_match}`,
+    );
+  }
+  if (rules.enable_bot_kill_custom_points) {
+    chips.push(`봇킬 +${formatScore(rules.bot_kill_points)}`);
+  }
   return chips;
 }
 
@@ -193,7 +203,15 @@ function formatBreakdownText(match: MatchRecord): string {
   if (match.rank === 1 && b.chicken_bonus > 0) {
     parts.push(`치킨(+${formatScore(b.chicken_bonus)})`);
   }
-  parts.push(`${b.kills}킬(+${formatScore(b.kill_score)})`);
+  const botKills = b.bot_kills ?? 0;
+  const countedBot = b.counted_bot_kills ?? botKills;
+  const botLabel =
+    botKills > 0
+      ? countedBot !== botKills
+        ? `(봇 ${countedBot}/${botKills})`
+        : `(봇 ${botKills})`
+      : "";
+  parts.push(`${b.kills}킬${botLabel}(+${formatScore(b.kill_score)})`);
   if (b.top10_bonus > 0) {
     parts.push(`Top10(+${formatScore(b.top10_bonus)})`);
   }

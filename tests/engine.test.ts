@@ -500,3 +500,114 @@ test("Option B built-in preset uses large=8 and small=5 map chicken defaults", (
   assert.equal(optionB.rules.chicken_bonus_by_map.Summerland_Main, 5);
   assert.equal(optionB.rules.default_chicken_bonus, 5);
 });
+
+test("bot kill detection, per-match cap (default 4 / 0 exclude), custom bot points, and demo recalculate", async () => {
+  const rosterIds = new Set(["p1", "p2"]);
+  const events = [
+    // 2 bot kills by roster teammates (one uppercase AI. prefix check too)
+    {
+      _T: "LogPlayerKillV2",
+      _D: "2026-12-19T01:01:00Z",
+      victim: { accountId: "ai.101", name: "BotA", health: 0 },
+      killer: { accountId: "p1", name: "Mate1", health: 100 },
+    },
+    {
+      _T: "LogPlayerKillV2",
+      _D: "2026-12-19T01:02:00Z",
+      victim: { accountId: "AI.102", name: "BotB", health: 0 },
+      killer: { accountId: "p2", name: "Mate2", health: 100 },
+    },
+    // Bot kill by non-roster enemy should NOT count
+    {
+      _T: "LogPlayerKillV2",
+      _D: "2026-12-19T01:03:00Z",
+      victim: { accountId: "ai.103", name: "BotC", health: 0 },
+      killer: { accountId: "account.enemy", name: "Enemy", health: 100 },
+    },
+    // Human kill by roster teammate should NOT count as bot kill
+    {
+      _T: "LogPlayerKillV2",
+      _D: "2026-12-19T01:04:00Z",
+      victim: { accountId: "account.human", name: "HumanEnemy", health: 0 },
+      killer: { accountId: "p1", name: "Mate1", health: 100 },
+    },
+  ];
+  const analysis = analyzeTelemetry(events, rosterIds);
+  assert.equal(analysis.bot_kills, 2);
+  assert.deepEqual(analysis.bot_kills_by_player, { p1: 1, p2: 1 });
+
+  // Both off -> legacy behavior & telemetry not required for bot kills
+  const baseRules = createDefaultRuleConfig();
+  assert.equal(baseRules.max_bot_kills_per_match, 4);
+  assert.equal(requiresTelemetryForScoring(baseRules, 2), false);
+  const unadjusted = calculateScore(baseRules, "Baltic_Main", 10, 10, 0, 0, 6);
+  assert.equal(unadjusted.kill_score, 10);
+  assert.equal(unadjusted.bot_kills, 6);
+  assert.equal(unadjusted.counted_bot_kills, 6);
+
+  // Cap ON (max 4): 4 human + 6 bot = 10 total -> 4 human + 4 counted bot = 8 pts
+  const capRules = createDefaultRuleConfig({
+    enable_placement_points: false,
+    enable_bot_kill_cap: true,
+    max_bot_kills_per_match: 4,
+  });
+  assert.equal(requiresTelemetryForScoring(capRules, 2), true);
+  const capped = calculateScore(capRules, "Baltic_Main", 10, 10, 0, 0, 6);
+  assert.equal(capped.counted_bot_kills, 4);
+  assert.equal(capped.kill_score, 8);
+
+  // Cap ON (max 0): exclude all bot kills -> 4 human = 4 pts
+  const zeroCapRules = createDefaultRuleConfig({
+    enable_placement_points: false,
+    enable_bot_kill_cap: true,
+    max_bot_kills_per_match: 0,
+  });
+  const excluded = calculateScore(zeroCapRules, "Baltic_Main", 10, 10, 0, 0, 6);
+  assert.equal(excluded.counted_bot_kills, 0);
+  assert.equal(excluded.kill_score, 4);
+
+  // Custom points ON (0.5) + Cap ON (4): 4*1.0 + 4*0.5 = 6.0 pts
+  const customCapRules = createDefaultRuleConfig({
+    enable_placement_points: false,
+    enable_bot_kill_cap: true,
+    max_bot_kills_per_match: 4,
+    enable_bot_kill_custom_points: true,
+    bot_kill_points: 0.5,
+  });
+  const customScored = calculateScore(customCapRules, "Baltic_Main", 10, 10, 0, 0, 6);
+  assert.equal(customScored.counted_bot_kills, 4);
+  assert.equal(customScored.kill_score, 6);
+
+  // Demo recalculate integration: Match 1 Team A has 5 bot kills (capped to 4 at 0.5pt -> -3.5pt vs 5pt)
+  const demoClient = new DemoPubgApiClient();
+  const demoMgr = new BrowserSessionManager({
+    pubgClient: demoClient,
+    storage: new MemoryStorage(),
+    demoMode: true,
+    persistEnabled: false,
+  });
+  await demoMgr.startup();
+  await seedDemoSession(demoMgr, demoClient);
+  const teamAMatch1Before = demoMgr.state.matches.find((m) => m.team_id === "A");
+  assert.ok(teamAMatch1Before);
+  assert.equal(teamAMatch1Before.breakdown.bot_kills, 5);
+  assert.equal(teamAMatch1Before.breakdown.total_score, 21); // 10 placement + 11 kills
+
+  await demoMgr.updateRules(
+    createDefaultRuleConfig({
+      enable_bot_kill_cap: true,
+      max_bot_kills_per_match: 4,
+      enable_bot_kill_custom_points: true,
+      bot_kill_points: 0.5,
+    }),
+  );
+  await demoMgr.recalculateExistingMatches();
+  const teamAMatch1After = demoMgr.state.matches.find((m) => m.team_id === "A");
+  assert.ok(teamAMatch1After);
+  // 10 placement + (6 human * 1.0 + 4 counted bot * 0.5) = 18
+  assert.equal(teamAMatch1After.breakdown.counted_bot_kills, 4);
+  assert.equal(teamAMatch1After.breakdown.kill_score, 8);
+  assert.equal(teamAMatch1After.breakdown.total_score, 18);
+
+  await demoMgr.shutdown();
+});

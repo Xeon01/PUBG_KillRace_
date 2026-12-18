@@ -13,6 +13,8 @@ export interface TelemetryAnalysis {
   survivors_count: number;
   enemy_killers: string[];
   deaths_by_player: Record<string, number>;
+  bot_kills: number;
+  bot_kills_by_player: Record<string, number>;
 }
 
 export function round2(value: number): number {
@@ -31,6 +33,7 @@ export function requiresTelemetryForScoring(
   if (rules.enable_death_penalty) return true;
   if (trackDeaths) return true;
   if (rules.chicken_survivor_bonus_enabled && rank === 1) return true;
+  if (rules.enable_bot_kill_cap || rules.enable_bot_kill_custom_points) return true;
   if (rules.always_fetch_enemy_killers) return true;
   return false;
 }
@@ -64,6 +67,8 @@ export function analyzeTelemetry(
       survivors_count: 0,
       enemy_killers: [],
       deaths_by_player: {},
+      bot_kills: 0,
+      bot_kills_by_player: {},
     };
   }
 
@@ -79,13 +84,16 @@ export function analyzeTelemetry(
   const deadState: Record<string, boolean> = {};
   const groggyState: Record<string, boolean> = {};
   const deathsByPlayer: Record<string, number> = {};
+  const botKillsByPlayer: Record<string, number> = {};
   for (const accId of rosterAccountIds) {
     deadState[accId] = false;
     groggyState[accId] = false;
     deathsByPlayer[accId] = 0;
+    botKillsByPlayer[accId] = 0;
   }
 
   let deaths = 0;
+  let botKills = 0;
   const enemyKillers: string[] = [];
   const seenKillers = new Set<string>();
   let matchEndEvent: AnyObj | null = null;
@@ -117,6 +125,15 @@ export function analyzeTelemetry(
                 seenKillers.add(attackerName);
                 enemyKillers.push(attackerName);
               }
+            }
+          }
+        } else if (victimId.toLowerCase().startsWith("ai.")) {
+          const killer = extractCharacter(event.killer);
+          if (killer) {
+            const killerId = String(killer.accountId ?? "");
+            if (rosterAccountIds.has(killerId)) {
+              botKills += 1;
+              botKillsByPlayer[killerId] = (botKillsByPlayer[killerId] ?? 0) + 1;
             }
           }
         }
@@ -186,6 +203,8 @@ export function analyzeTelemetry(
     survivors_count: survivorsCount,
     enemy_killers: enemyKillers,
     deaths_by_player: deathsByPlayer,
+    bot_kills: botKills,
+    bot_kills_by_player: botKillsByPlayer,
   };
 }
 
@@ -196,9 +215,24 @@ export function calculateScore(
   kills: number,
   deaths = 0,
   survivorsCount = 0,
+  botKills = 0,
 ): ScoreBreakdown {
   const normalizedMap = normalizeMapCode(mapCode);
-  const killScore = round2(kills * rules.kill_points);
+  const clampedBotKills = Math.max(0, Math.min(kills, Math.trunc(botKills)));
+  const humanKills = Math.max(0, kills - clampedBotKills);
+  const countedBotKills = rules.enable_bot_kill_cap
+    ? Math.min(clampedBotKills, Math.max(0, Math.trunc(rules.max_bot_kills_per_match)))
+    : clampedBotKills;
+
+  let killScore: number;
+  if (!rules.enable_bot_kill_cap && !rules.enable_bot_kill_custom_points) {
+    killScore = round2(kills * rules.kill_points);
+  } else {
+    const effectiveBotPoints = rules.enable_bot_kill_custom_points
+      ? rules.bot_kill_points
+      : rules.kill_points;
+    killScore = round2(humanKills * rules.kill_points + countedBotKills * effectiveBotPoints);
+  }
 
   let placementPoints = 0.0;
   if (rules.enable_placement_points) {
@@ -239,6 +273,8 @@ export function calculateScore(
 
   return {
     kills,
+    bot_kills: clampedBotKills,
+    counted_bot_kills: countedBotKills,
     kill_score: killScore,
     placement_points: placementPoints,
     chicken_bonus: chickenBonus,

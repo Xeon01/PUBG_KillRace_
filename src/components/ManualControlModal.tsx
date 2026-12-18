@@ -23,6 +23,7 @@ export function ManualControlModal({
   const [mapCode, setMapCode] = useState<string>("Baltic_Main");
   const [rank, setRank] = useState<number>(1);
   const [kills, setKills] = useState<number>(5);
+  const [botKills, setBotKills] = useState<number>(0);
   const [deaths, setDeaths] = useState<number>(0);
   const [survivorsCount, setSurvivorsCount] = useState<number>(4);
   const [note, setNote] = useState<string>("");
@@ -44,6 +45,7 @@ export function ManualControlModal({
         map_code: mapCode,
         rank,
         kills,
+        bot_kills: Math.min(kills, Math.max(0, botKills)),
         deaths,
         survivors_count: rank === 1 ? survivorsCount : 0,
         note: note.trim() || undefined,
@@ -144,9 +146,9 @@ export function ManualControlModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-slate-400 mb-1">최종 순위 (Rank)</label>
+                <label className="block text-slate-400 mb-1">최종 순위</label>
                 <input
                   type="number"
                   min={1}
@@ -157,13 +159,30 @@ export function ManualControlModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">팀 합산 킬 수</label>
+                <label className="block text-slate-400 mb-1">팀 합산 킬</label>
                 <input
                   type="number"
                   min={0}
                   max={100}
                   value={kills}
-                  onChange={(e) => setKills(Number(e.target.value))}
+                  onChange={(e) => {
+                    const nextKills = Math.max(0, Number(e.target.value));
+                    setKills(nextKills);
+                    if (botKills > nextKills) setBotKills(nextKills);
+                  }}
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">이 중 봇 킬</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={kills}
+                  value={botKills}
+                  onChange={(e) =>
+                    setBotKills(Math.min(kills, Math.max(0, Number(e.target.value) || 0)))
+                  }
                   className="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white"
                 />
               </div>
