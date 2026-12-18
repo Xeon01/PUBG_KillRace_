@@ -433,7 +433,7 @@ export function TeamConfigCard({
                           void handleSaveAliases();
                         }
                       }}
-                      placeholder="스트리머 닉네임 (선택)"
+                      placeholder="표시 이름 (선택)"
                       className="w-full rounded-md bg-slate-950 border border-slate-700 pl-2.5 pr-6 py-1 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
                     />
                     {aliasVal && (
@@ -556,7 +556,7 @@ export function TeamConfigCard({
                             void handleSaveAliases();
                           }
                         }}
-                        placeholder="스트리머 닉네임 (선택)"
+                        placeholder="표시 이름 (선택)"
                         className="w-full rounded-md bg-slate-950 border border-slate-700 pl-2.5 pr-6 py-1 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
                       />
                       {aliasVal && (
@@ -614,7 +614,7 @@ export function TeamConfigCard({
                       void handleSaveAliases();
                     }
                   }}
-                  placeholder="스트리머 닉네임 (선택)"
+                  placeholder="표시 이름 (선택)"
                   className="w-full rounded-md bg-slate-950 border border-slate-700 pl-2.5 pr-6 py-1 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
                 />
                 {findDraftAlias(
@@ -693,7 +693,7 @@ export function TeamConfigCard({
                   void handleAddPreAlias();
                 }
               }}
-              placeholder="표시 이름 (스트리머명)"
+              placeholder="표시 이름"
               className="flex-1 min-w-[110px] rounded-md bg-slate-950 border border-slate-700 px-2.5 py-1 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
             />
             <button

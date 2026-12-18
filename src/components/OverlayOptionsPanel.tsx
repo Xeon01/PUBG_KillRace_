@@ -199,7 +199,7 @@ export function OverlayOptionsPanel({
           />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-bold text-amber-300">팀원 스트리머 표시 이름 사용</span>
+              <span className="text-xs font-bold text-amber-300">팀원 표시 이름 사용</span>
               {!overlayOptions.show_player_stats && (
                 <span className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-400">
                   팀원별 기록 꺼짐
@@ -207,7 +207,7 @@ export function OverlayOptionsPanel({
               )}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
-              오버레이에 인게임 닉네임 대신 등록된 스트리머 이름을 표시합니다 (끄면 저장된 이름을 유지한 채 인게임 닉네임으로 전환).
+              오버레이에 인게임 닉네임 대신 등록된 표시 이름을 표시합니다 (끄면 저장된 이름을 유지한 채 인게임 닉네임으로 전환).
             </div>
           </div>
         </label>
