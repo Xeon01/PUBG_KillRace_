@@ -15,6 +15,11 @@ import {
   determineWinner,
   requiresTelemetryForScoring,
 } from "../src/engine/ruleEngine.ts";
+import {
+  BrowserPubgApiClient,
+  PubgNotFoundError,
+  buildCorsSafeMatchUrl,
+} from "../src/engine/pubgClient.ts";
 import { BrowserSessionManager } from "../src/engine/sessionManager.ts";
 import { maskApiKey, parseImportedPresets, serializeCustomPresets, type StorageLike } from "../src/engine/storage.ts";
 import type { MatchRecord, ScoreBreakdown, SessionState } from "../src/types/index.ts";
@@ -610,4 +615,53 @@ test("bot kill detection, per-match cap (default 4 / 0 exclude), custom bot poin
   assert.equal(teamAMatch1After.breakdown.total_score, 18);
 
   await demoMgr.shutdown();
+});
+
+test("getMatch uses CloudFront CORS-safe URL and retries fallback on network/CORS TypeError", async () => {
+  const matchId = "13ab8b2e-c1aa-4881-9f07-29f127c1f8ba";
+  const primary = buildCorsSafeMatchUrl("steam", matchId, "primary");
+  const fallback = buildCorsSafeMatchUrl("steam", matchId, "fallback");
+
+  assert.equal(primary, `https://api.pubg.com/shards/steam/%6datches/${matchId}`);
+  assert.equal(new URL(primary).href, primary);
+  assert.equal(fallback, "https://api.pubg.com/shards/steam/matches/%313ab8b2e-c1aa-4881-9f07-29f127c1f8ba");
+  assert.equal(new URL(fallback).href, fallback);
+
+  const client = new BrowserPubgApiClient();
+  const originalFetch = globalThis.fetch;
+  const calledUrls: string[] = [];
+
+  try {
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      calledUrls.push(url);
+      if (url === primary) {
+        throw new TypeError("Failed to fetch");
+      }
+      if (url === fallback) {
+        return new Response(JSON.stringify({ data: { id: matchId } }), {
+          status: 200,
+          headers: { "Content-Type": "application/vnd.api+json" },
+        });
+      }
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+
+    const match = await client.getMatch("steam", matchId);
+    assert.deepEqual(match, { data: { id: matchId } });
+    assert.deepEqual(calledUrls, [primary, fallback]);
+
+    // Subsequent call must be served from cache without calling fetch again
+    const cached = await client.getMatch("steam", matchId);
+    assert.deepEqual(cached, { data: { id: matchId } });
+    assert.equal(calledUrls.length, 2);
+
+    // Non-network errors (e.g. 404) must fail immediately without fallback retry
+    const missingId = "00000000-0000-0000-0000-000000000000";
+    const missingPrimary = buildCorsSafeMatchUrl("steam", missingId, "primary");
+    await assert.rejects(() => client.getMatch("steam", missingId), PubgNotFoundError);
+    assert.deepEqual(calledUrls, [primary, fallback, missingPrimary]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

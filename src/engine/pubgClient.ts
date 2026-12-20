@@ -53,6 +53,38 @@ export class PubgNotFoundError extends PubgApiError {
   }
 }
 
+export class PubgNetworkError extends PubgApiError {
+  constructor(message: string) {
+    super(message);
+    this.name = "PubgNetworkError";
+  }
+}
+
+/**
+ * Builds a match endpoint URL whose CloudFront cache key avoids poisoned non-CORS
+ * entries cached when non-browser clients fetch `/matches/{id}` without an Origin header.
+ */
+export function buildCorsSafeMatchUrl(
+  shard: string,
+  matchId: string,
+  variant: "primary" | "fallback" = "primary",
+): string {
+  const encodedShard = encodeURIComponent(shard);
+  const encodedMatchId = encodeURIComponent(matchId);
+  if (variant === "primary") {
+    return `${PUBG_API_BASE}/shards/${encodedShard}/%6datches/${encodedMatchId}`;
+  }
+  if (encodedMatchId.length > 0 && !encodedMatchId.startsWith("%")) {
+    const firstCode = encodedMatchId.charCodeAt(0);
+    if (firstCode < 0x80) {
+      const hex = firstCode.toString(16).padStart(2, "0");
+      const altMatchId = `%${hex}${encodedMatchId.slice(1)}`;
+      return `${PUBG_API_BASE}/shards/${encodedShard}/matches/${altMatchId}`;
+    }
+  }
+  return `${PUBG_API_BASE}/shards/${encodedShard}/m%61tches/${encodedMatchId}`;
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -258,9 +290,11 @@ export class BrowserPubgApiClient implements IPubgClient {
         throw new PubgApiError("PUBG API 요청 시간이 초과되었습니다 (Timeout).");
       }
       if (err instanceof TypeError) {
-        throw new PubgApiError(
-          "PUBG API 연결이 차단되었거나 네트워크 오류가 발생했습니다. (CORS 또는 Neocities 무료 플랜의 외부 연결 제한 CSP 확인)",
-        );
+        const message =
+          typeof navigator !== "undefined" && navigator.onLine === false
+            ? "네트워크 연결이 오프라인 상태입니다. 인터넷 연결을 확인해주세요."
+            : "PUBG API 연결이 차단되었거나 네트워크 오류가 발생했습니다. (CORS, 일시적 네트워크 오류 또는 브라우저 차단 확장 프로그램 확인)";
+        throw new PubgNetworkError(message);
       }
       throw new PubgApiError(
         `PUBG API 통신 오류: ${err instanceof Error ? err.message : String(err)}`,
@@ -339,12 +373,29 @@ export class BrowserPubgApiClient implements IPubgClient {
       return cached;
     }
 
-    const url = `${PUBG_API_BASE}/shards/${encodeURIComponent(shard)}/matches/${encodeURIComponent(matchId)}`;
-    const payload = await this.requestJson<Record<string, unknown>>(url, {
-      useAuth: false,
-      consumeRateLimit: true,
-      sendAcceptHeader: true,
-    });
+    let payload: Record<string, unknown>;
+    try {
+      payload = await this.requestJson<Record<string, unknown>>(
+        buildCorsSafeMatchUrl(shard, matchId, "primary"),
+        {
+          useAuth: false,
+          consumeRateLimit: true,
+          sendAcceptHeader: true,
+        },
+      );
+    } catch (err) {
+      if (!(err instanceof PubgNetworkError)) {
+        throw err;
+      }
+      payload = await this.requestJson<Record<string, unknown>>(
+        buildCorsSafeMatchUrl(shard, matchId, "fallback"),
+        {
+          useAuth: false,
+          consumeRateLimit: false,
+          sendAcceptHeader: true,
+        },
+      );
+    }
 
     if (this.matchCache.size >= this.maxCacheEntries) {
       const oldestKey = this.matchCache.keys().next().value;
